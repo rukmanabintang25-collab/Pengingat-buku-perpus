@@ -95,16 +95,16 @@
 		return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 	}
 	async function connect() {
-		let url = localStorage.getItem('perpus_supabase_url');
-		let key = localStorage.getItem('perpus_supabase_anon_key');
-		if (!url || !key) {
-			url = prompt('Masukkan Supabase Project URL:'); if (!url) return false;
-			key = prompt('Masukkan Supabase anon/public key:'); if (!key) return false;
-			localStorage.setItem('perpus_supabase_url',url.trim()); localStorage.setItem('perpus_supabase_anon_key',key.trim());
-		}
-		try { supabaseClient = window.supabase.createClient(url.trim(),key.trim()); return true; }
-		catch(e) { showMessage('Pengaturan Supabase tidak valid: '+e.message,true); return false; }
-	}
+  const url = 'https://widexoiewmkuvvsszwgq.supabase.co/rest/v1/';
+  const key = 'sb_publishable_3gvZXcVhCJnMGy_f8OR-Yw_rlgqidmv';
+  try {
+    supabaseClient = window.supabase.createClient(url.trim(), key.trim());
+    return true;
+  } catch (e) {
+    showMessage('Pengaturan Supabase tidak valid: ' + e.message, true);
+    return false;
+  }
+}
 	function setSignedIn(signedIn) {
 		$('#login-view').classList.toggle('hidden',signedIn); $('#app-view').classList.toggle('hidden',!signedIn);
 	}
