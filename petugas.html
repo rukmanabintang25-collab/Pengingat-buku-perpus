@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="id">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Pengingat Pengembalian Buku</title>
+	<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+	<style>
+		:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#1c2935;background:#f4f7f5;font-synthesis:none}
+		*{box-sizing:border-box}body{margin:0}.wrap{max-width:1080px;margin:auto;padding:28px 18px 60px}
+		header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}
+		h1{font-size:clamp(23px,4vw,32px);margin:0;color:#153e35}.sub{color:#66756f;margin:6px 0 0;font-size:14px}
+		.panel{background:#fff;border:1px solid #e2eae5;border-radius:16px;padding:20px;margin-bottom:18px;box-shadow:0 5px 18px #17372b08}
+		.panel h2{font-size:18px;margin:0 0 16px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+		label{display:block;font-size:13px;font-weight:650;color:#40534a}input{width:100%;margin-top:6px;padding:11px 12px;border:1px solid #ccd8d1;border-radius:9px;font:inherit;background:#fff;color:#1c2935}
+		input:focus{outline:2px solid #acd9c2;border-color:#31845f}button{border:0;border-radius:9px;padding:10px 14px;background:#176b4a;color:#fff;font:inherit;font-weight:650;cursor:pointer}
+		button:hover{background:#105538}button:disabled{opacity:.55;cursor:wait}.secondary{background:#e8f1ec;color:#24563f}.secondary:hover{background:#dcebe2;color:#194631}.danger{background:#a53d35}.danger:hover{background:#87332d}
+		.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+		.tabs{display:flex;gap:8px}.tabs button{background:#e8efeb;color:#45574f}.tabs button.active{background:#176b4a;color:#fff}
+		.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:17px}.card{border:1px solid #e1e9e4;border-left:5px solid #43a878;border-radius:12px;padding:16px;background:#fff;min-width:0}
+		.card.near{border-left-color:#e6a32e}.card.late{border-left-color:#d94c43}.card h3{margin:0 0 7px;font-size:17px;overflow-wrap:anywhere}.meta{color:#64736c;font-size:13px;line-height:1.75}.badge{display:inline-block;margin-top:10px;padding:5px 9px;border-radius:99px;background:#e4f3e9;color:#22613d;font-size:12px;font-weight:700}
+		.near .badge{background:#fff1d6;color:#825600}.late .badge{background:#fde8e6;color:#a52e28}.empty,.notice{padding:14px;border-radius:10px;background:#f0f5f2;color:#52635a;font-size:14px}.notice{margin-bottom:16px}.error{background:#fff0ee;color:#8f2f28}.hidden{display:none!important}.login{max-width:430px;margin:7vh auto}.login h1{margin-bottom:8px}.small{font-size:12px;color:#77857e}.count{font-size:13px;color:#697970}
+		@media(max-width:680px){.wrap{padding:18px 13px 40px}.grid,.cards{grid-template-columns:1fr}.panel{padding:16px}header{align-items:flex-start}.actions button{flex:1}}
+	</style>
+</head>
+<body>
+	<main class="wrap">
+		<section id="login-view" class="panel login">
+			<h1>Pengingat Perpustakaan</h1><p class="sub">Masuk sebagai petugas untuk mengelola peminjaman.</p>
+			<form id="login-form" class="grid" style="grid-template-columns:1fr;margin-top:20px">
+				<label>Email petugas<input id="login-email" type="email" autocomplete="username" required></label>
+				<label>Kata sandi<input id="login-password" type="password" autocomplete="current-password" required></label>
+				<button id="login-button" type="submit">Masuk</button>
+			</form>
+			<p class="small">Pengaturan koneksi Supabase diminta saat pertama kali membuka aplikasi.</p>
+		</section>
+
+		<section id="app-view" class="hidden">
+			<header><div><h1>Pengingat Pengembalian Buku</h1><p class="sub">Kelola peminjaman dan pantau tanggal jatuh tempo.</p></div><button id="logout" class="secondary">Keluar</button></header>
+			<div id="message" class="notice hidden" role="status"></div>
+			<section class="panel">
+				<h2>Catat peminjaman baru</h2>
+				<form id="loan-form">
+					<div class="grid">
+						<label>Nama peminjam<input name="nama" required maxlength="120"></label>
+						<label>Judul buku<input name="judul_buku" required maxlength="200"></label>
+						<label>Email peminjam<input name="email" type="email" required></label>
+						<label>Nomor WhatsApp (628xxx)<input name="no_wa" inputmode="numeric" placeholder="628123456789" pattern="628[0-9]{7,13}" required></label>
+						<label>Tanggal pinjam<input name="tanggal_pinjam" type="date" required></label>
+						<label>Lama pinjam (hari)<input name="lama_pinjam" type="number" min="1" max="365" value="14" required></label>
+					</div>
+					<p class="small">Jatuh tempo: <strong id="due-preview">Pilih tanggal pinjam</strong>. Zona tanggal aplikasi: Asia/Jakarta.</p>
+					<button id="save-loan" type="submit">Simpan peminjaman</button>
+				</form>
+			</section>
+			<section class="panel">
+				<div class="toolbar"><div><h2 style="margin-bottom:4px">Daftar peminjaman</h2><span id="loan-count" class="count"></span></div>
+					<div class="tabs"><button type="button" class="active" data-tab="dipinjam">Dipinjam</button><button type="button" data-tab="dikembalikan">Dikembalikan</button></div>
+				</div>
+				<div id="loan-list" class="cards"></div>
+			</section>
+		</section>
+	</main>
+<script>
+	// Isi URL dan anon key Supabase proyek Anda saat diminta. Anon key memang boleh berada di frontend;
+	// jangan pernah menaruh service_role, token Fonnte, atau API key Resend di sini.
+	let supabaseClient;
+	const $ = (s) => document.querySelector(s);
+	let activeTab = 'dipinjam';
+	let loans = [];
+	const idr = new Intl.NumberFormat('id-ID');
+
+	function showMessage(text, isError=false) {
+		const box = $('#message'); box.textContent = text;
+		box.classList.toggle('error', isError); box.classList.remove('hidden');
+		window.clearTimeout(showMessage.timer); showMessage.timer = window.setTimeout(() => box.classList.add('hidden'), 6500);
+	}
+	function todayJakarta() {
+		return new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+	}
+	// Hitung selisih date-only dengan UTC agar tidak terpengaruh zona waktu perangkat.
+	function dayDiff(date) {
+		const [y,m,d] = todayJakarta().split('-').map(Number);
+		const [yy,mm,dd] = date.split('-').map(Number);
+		return Math.round((Date.UTC(yy,mm-1,dd)-Date.UTC(y,m-1,d))/86400000);
+	}
+	function addDays(date, days) {
+		const [y,m,d] = date.split('-').map(Number);
+		return new Date(Date.UTC(y,m-1,d+days)).toISOString().slice(0,10);
+	}
+	function dateLabel(date) {
+		return new Intl.DateTimeFormat('id-ID',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}).format(new Date(`${date}T00:00:00Z`));
+	}
+	function escapeHTML(value) {
+		return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+	}
+	async function connect() {
+		let url = localStorage.getItem('perpus_supabase_url');
+		let key = localStorage.getItem('perpus_supabase_anon_key');
+		if (!url || !key) {
+			url = prompt('Masukkan Supabase Project URL:'); if (!url) return false;
+			key = prompt('Masukkan Supabase anon/public key:'); if (!key) return false;
+			localStorage.setItem('perpus_supabase_url',url.trim()); localStorage.setItem('perpus_supabase_anon_key',key.trim());
+		}
+		try { supabaseClient = window.supabase.createClient(url.trim(),key.trim()); return true; }
+		catch(e) { showMessage('Pengaturan Supabase tidak valid: '+e.message,true); return false; }
+	}
+	function setSignedIn(signedIn) {
+		$('#login-view').classList.toggle('hidden',signedIn); $('#app-view').classList.toggle('hidden',!signedIn);
+	}
+	async function refreshLoans() {
+		const {data,error} = await supabaseClient.from('peminjaman').select('*').order('tanggal_jatuh_tempo',{ascending:true});
+		if (error) { showMessage('Gagal memuat data: '+error.message,true); return; }
+		loans = data || []; renderLoans();
+	}
+	function renderLoans() {
+		const rows = loans.filter(row => row.status === activeTab);
+		$('#loan-count').textContent = `${rows.length} data ${activeTab}`;
+		if (!rows.length) { $('#loan-list').innerHTML = '<div class="empty">Belum ada data pada tab ini.</div>'; return; }
+		$('#loan-list').innerHTML = rows.map(row => {
+			const remain = dayDiff(row.tanggal_jatuh_tempo);
+			const lateDays = Math.max(0,-remain);
+			const fine = row.status === 'dipinjam' ? lateDays*2000 : Number(row.denda||0);
+			const cls = row.status === 'dikembalikan' ? '' : lateDays ? 'late' : remain <= 3 ? 'near' : '';
+			let state = row.status === 'dikembalikan' ? `Dikembalikan${row.tanggal_kembali ? ' · '+dateLabel(row.tanggal_kembali):''}` :
+				lateDays ? `Terlambat ${lateDays} hari · denda berjalan Rp${idr.format(fine)}` : remain === 0 ? 'Jatuh tempo hari ini' : `Sisa ${remain} hari`;
+			const buttons = row.status === 'dipinjam' ? `<div class="actions"><button class="secondary" data-action="extend" data-id="${escapeHTML(row.id)}">Perpanjang 7 hari</button><button class="danger" data-action="return" data-id="${escapeHTML(row.id)}">Tandai dikembalikan</button></div>` : '';
+			return `<article class="card ${cls}"><h3>${escapeHTML(row.judul_buku)}</h3><div class="meta">Peminjam: ${escapeHTML(row.nama)}<br>Tanggal pinjam: ${dateLabel(row.tanggal_pinjam)}<br>Jatuh tempo: ${dateLabel(row.tanggal_jatuh_tempo)}<br>Perpanjangan: ${Number(row.jumlah_perpanjangan||0)} kali${row.status==='dikembalikan'?`<br>Denda akhir: Rp${idr.format(fine)}`:''}</div><span class="badge">${state}</span>${buttons}</article>`;
+		}).join('');
+	}
+	$('#login-form').addEventListener('submit',async e=>{
+		e.preventDefault(); const button=$('#login-button'); button.disabled=true;
+		const {error}=await supabaseClient.auth.signInWithPassword({email:$('#login-email').value,password:$('#login-password').value});
+		button.disabled=false; if(error) showMessage('Gagal masuk: '+error.message,true);
+	});
+	$('#logout').addEventListener('click',async()=>{await supabaseClient.auth.signOut();});
+	supabaseClientReady();
+	async function supabaseClientReady() {
+		if (!await connect()) return;
+		const {data:{session}}=await supabaseClient.auth.getSession(); setSignedIn(!!session);
+		if(session) refreshLoans();
+		supabaseClient.auth.onAuthStateChange((_event,next)=>{setSignedIn(!!next); if(next) refreshLoans(); else loans=[];});
+	}
+	$('#loan-form').addEventListener('input',()=>{
+		const f=new FormData($('#loan-form')), date=f.get('tanggal_pinjam'), days=Number(f.get('lama_pinjam'));
+		$('#due-preview').textContent=date&&days>0?dateLabel(addDays(date,days)):'Pilih tanggal pinjam';
+	});
+	$('#loan-form').addEventListener('submit',async e=>{
+		e.preventDefault(); const form=e.currentTarget, values=Object.fromEntries(new FormData(form));
+		const due=addDays(values.tanggal_pinjam,Number(values.lama_pinjam)); const button=$('#save-loan'); button.disabled=true;
+		const {error}=await supabaseClient.from('peminjaman').insert({nama:values.nama.trim(),email:values.email.trim(),no_wa:values.no_wa.trim(),judul_buku:values.judul_buku.trim(),tanggal_pinjam:values.tanggal_pinjam,tanggal_jatuh_tempo:due});
+		button.disabled=false;
+		if(error){showMessage('Gagal menyimpan: '+error.message,true);return;}
+		showMessage('Peminjaman berhasil dicatat. Jatuh tempo '+dateLabel(due)+'.'); form.reset(); $('#loan-form').dispatchEvent(new Event('input')); refreshLoans();
+	});
+	document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener('click',()=>{
+		activeTab=button.dataset.tab; document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b===button)); renderLoans();
+	}));
+	$('#loan-list').addEventListener('click',async e=>{
+		const button=e.target.closest('button[data-action]'); if(!button)return; button.disabled=true;
+		// Aturan bisnis wajib ditegakkan ulang oleh RPC di database, bukan dipercaya dari browser.
+		const rpc=button.dataset.action==='extend'?'perpanjang_peminjaman':'kembalikan_peminjaman';
+		const {error}=await supabaseClient.rpc(rpc,{p_id:button.dataset.id}); button.disabled=false;
+		if(error) showMessage(error.message,true); else {showMessage(button.dataset.action==='extend'?'Peminjaman berhasil diperpanjang.':'Buku ditandai sudah dikembalikan.'); await refreshLoans();}
+	});
+</script>
+</body>
+</html>

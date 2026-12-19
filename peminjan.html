@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peminjaman Saya</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#f4f7f5;--panel:#fff;--ink:#153e35;--muted:#5f6f69;--line:#dfe7e3;--brand:#31845f;--brand-dark:#105538;--warn:#9a5b00;--late:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:clamp(24px,5vw,32px);margin:0 0 4px}
+h2{font-size:18px;margin:28px 0 12px}
+.sub{color:var(--muted);margin:0 0 20px}
+.hidden{display:none!important}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+label{display:block;font-size:13px;font-weight:600;margin:0 0 12px}
+input{width:100%;margin-top:4px;padding:10px 12px;font:inherit;border:1px solid var(--line);border-radius:8px}
+input:focus{outline:2px solid #acd9c2;border-color:var(--brand)}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:10px 16px;background:var(--brand);color:#fff;cursor:pointer}
+button:hover{background:var(--brand-dark)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button.ghost{background:#e8efeb;color:#45574f}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+.akun{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.msg{min-height:1.4em;margin:8px 0;font-size:14px;color:var(--late)}
+.msg.ok{color:var(--brand-dark)}
+.card{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--brand);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.card.dekat{border-left-color:#e6a32e}
+.card.telat{border-left-color:#d94c43}
+.card.selesai{border-left-color:#c5d0cb}
+.card h3{margin:0 0 6px;font-size:17px}
+.meta{color:var(--muted);font-size:14px}
+.status{display:inline-block;margin:8px 0;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;background:#e3f3ea;color:var(--brand-dark)}
+.dekat .status{background:#fff1d6;color:#825600}
+.telat .status{background:#fde8e6;color:#9b2c25}
+.selesai .status{background:#eef1ef;color:#5f6f69}
+.kosong{color:var(--muted);padding:16px 0;text-align:center}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Peminjaman Saya</h1>
+  <p class="sub">Lihat buku yang Anda pinjam, tenggat pengembaliannya, dan perpanjang jika perlu.</p>
+
+  <section id="login" class="panel hidden">
+    <form id="form-login">
+      <label>Email
+        <input type="email" id="email" required autocomplete="username">
+      </label>
+      <label>Kata sandi
+        <input type="password" id="sandi" required autocomplete="current-password">
+      </label>
+      <button type="submit">Masuk</button>
+      <p id="login-pesan" class="msg" role="alert"></p>
+    </form>
+    <p class="meta">Belum punya akun? Minta petugas perpustakaan membuatkannya dengan email yang tercatat di data peminjaman Anda.</p>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="bar">
+      <span class="akun" id="akun"></span>
+      <button id="keluar" class="ghost">Keluar</button>
+    </div>
+    <p id="pesan" class="msg" role="status"></p>
+    <h2>Sedang dipinjam</h2>
+    <div id="aktif"></div>
+    <h2>Riwayat</h2>
+    <div id="riwayat"></div>
+  </section>
+</main>
+
+<script>
+const DENDA_PER_HARI = 2000;
+const $ = (id) => document.getElementById(id);
+
+/* Memakai URL dan kunci yang sama dengan halaman petugas (tersimpan di browser). */
+function ambil(kunci, tanya) {
+  let v = null;
+  try { v = localStorage.getItem(kunci); } catch (e) {}
+  if (!v) {
+    v = (prompt(tanya) || "").trim();
+    if (v) { try { localStorage.setItem(kunci, v); } catch (e) {} }
+  }
+  return v;
+}
+const URL_SB = ambil("perpus_supabase_url", "Masukkan Supabase Project URL:");
+const KEY_SB = ambil("perpus_supabase_anon_key", "Masukkan Supabase publishable key:");
+const db = supabase.createClient(URL_SB, KEY_SB);
+
+/* ---------- Tanggal ---------- */
+const p2 = (n) => String(n).padStart(2, "0");
+const hariIni = () => { const d = new Date(); return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`; };
+const sel = (a, b) => {
+  const [ya, ma, da] = a.split("-").map(Number), [yb, mb, dd] = b.split("-").map(Number);
+  return Math.round((Date.UTC(ya, ma-1, da) - Date.UTC(yb, mb-1, dd)) / 864e5);
+};
+const tglID = (s) => { const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m-1, d).toLocaleDateString("id-ID", {day:"numeric", month:"long", year:"numeric"}); };
+const rp = (n) => "Rp" + n.toLocaleString("id-ID");
+
+function el(tag, cls, teks) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (teks != null) e.textContent = teks;
+  return e;
+}
+function pesan(teks, ok) {
+  const p = $("pesan");
+  p.textContent = teks || "";
+  p.className = "msg" + (ok ? " ok" : "");
+}
+
+/* ---------- Login ---------- */
+let emailSaya = "";
+
+async function mulai() {
+  const { data } = await db.auth.getSession();
+  tampil(data.session);
+}
+function tampil(session) {
+  $("login").classList.toggle("hidden", !!session);
+  $("app").classList.toggle("hidden", !session);
+  if (session) {
+    emailSaya = (session.user.email || "").toLowerCase();
+    $("akun").textContent = "Masuk sebagai " + session.user.email;
+    muat();
+  }
+}
+
+$("form-login").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { data, error } = await db.auth.signInWithPassword({
+    email: $("email").value.trim(),
+    password: $("sandi").value,
+  });
+  $("login-pesan").textContent = error ? "Email atau kata sandi salah." : "";
+  if (!error) tampil(data.session);
+});
+
+$("keluar").addEventListener("click", async () => {
+  await db.auth.signOut();
+  pesan("");
+  tampil(null);
+});
+
+/* ---------- Daftar pinjaman ---------- */
+async function muat() {
+  const { data, error } = await db.from("peminjaman").select("*")
+    .order("tanggal_jatuh_tempo", { ascending: true });
+  $("aktif").replaceChildren();
+  $("riwayat").replaceChildren();
+  if (error) { pesan("Gagal memuat data: " + error.message); return; }
+
+  const milik = data.filter((r) => (r.email || "").toLowerCase() === emailSaya);
+  const aktif = milik.filter((r) => r.status === "dipinjam");
+  const riwayat = milik.filter((r) => r.status === "dikembalikan")
+    .sort((a, b) => (b.tanggal_kembali || "").localeCompare(a.tanggal_kembali || ""));
+
+  isi($("aktif"), aktif, "Anda tidak sedang meminjam buku.");
+  isi($("riwayat"), riwayat, "Belum ada riwayat pengembalian.");
+}
+function isi(box, list, kosong) {
+  if (!list.length) { box.append(el("p", "kosong", kosong)); return; }
+  list.forEach((r) => box.append(kartu(r)));
+}
+
+function kartu(r) {
+  const sisa = sel(r.tanggal_jatuh_tempo, hariIni());
+  const c = el("article", "card");
+  let status;
+  if (r.status === "dikembalikan") {
+    c.classList.add("selesai");
+    status = `Dikembalikan ${tglID(r.tanggal_kembali)}` + (r.denda > 0 ? `. Denda ${rp(r.denda)}` : ". Tanpa denda");
+  } else if (sisa < 0) {
+    c.classList.add("telat");
+    status = `Terlambat ${-sisa} hari. Denda berjalan ${rp(-sisa * DENDA_PER_HARI)}`;
+  } else if (sisa <= 3) {
+    c.classList.add("dekat");
+    status = sisa === 0 ? "Jatuh tempo hari ini" : `Jatuh tempo ${sisa} hari lagi`;
+  } else {
+    status = `Sisa ${sisa} hari`;
+  }
+
+  c.append(el("h3", "", r.judul_buku));
+  c.append(el("div", "meta", `Dipinjam ${tglID(r.tanggal_pinjam)}`));
+  c.append(el("div", "meta", `Jatuh tempo ${tglID(r.tanggal_jatuh_tempo)}`));
+  c.append(el("div", "status", status));
+
+  if (r.status === "dipinjam") {
+    c.append(el("div", "meta", `Diperpanjang ${r.jumlah_perpanjangan} dari 2 kali`));
+    const b = el("button", "", "Perpanjang 7 hari");
+    b.style.marginTop = "10px";
+    b.disabled = sisa < 0 || r.jumlah_perpanjangan >= 2;
+    b.title = sisa < 0 ? "Sudah terlambat, tidak bisa diperpanjang"
+      : r.jumlah_perpanjangan >= 2 ? "Batas perpanjangan sudah tercapai" : "";
+    b.addEventListener("click", () => perpanjang(b, r));
+    c.append(b);
+  }
+  return c;
+}
+
+async function perpanjang(tombol, r) {
+  tombol.disabled = true;
+  const { error } = await db.rpc("perpanjang_milik_saya", { p_id: r.id });
+  if (error) pesan(error.message);
+  else pesan(`"${r.judul_buku}" berhasil diperpanjang 7 hari.`, true);
+  muat();
+}
+
+mulai();
+</script>
+</body>
+</html>
