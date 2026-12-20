@@ -95,7 +95,7 @@
 		return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 	}
 	async function connect() {
-  const url = 'https://widexoiewmkuvvsszwgq.supabase.co/rest/v1/';
+  const url = 'https://widexoiewmkuvvsszwgq.supabase.co';
   const key = 'sb_publishable_3gvZXcVhCJnMGy_f8OR-Yw_rlgqidmv';
   try {
     supabaseClient = window.supabase.createClient(url.trim(), key.trim());
