@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Peminjaman Saya</title>
-<script src="https://widexoiewmkuvvsszwgq.supabase.co"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--bg:#f4f7f5;--panel:#fff;--ink:#153e35;--muted:#5f6f69;--line:#dfe7e3;--brand:#31845f;--brand-dark:#105538;--warn:#9a5b00;--late:#b3261e}
 *{box-sizing:border-box}
@@ -87,7 +87,7 @@ function ambil(kunci, tanya) {
 }
 const URL_SB = ambil("perpus_supabase_url", "Masukkan Supabase Project URL:");
 const KEY_SB = ambil("perpus_supabase_anon_key", "Masukkan Supabase publishable key:");
-const db = supabase.createClient(https://widexoiewmkuvvsszwgq.supabase.co/rest/v1/, sb_publishable_3gvZXcVhCJnMGy_f8OR-Yw_rlgqidmv);
+const db = supabase.createClient("https://widexoiewmkuvvsszwgq.supabase.co", "sb_publishable_3gvZXcVhCJnMGy_f8OR-Yw_rlgqidmv");
 
 /* ---------- Tanggal ---------- */
 const p2 = (n) => String(n).padStart(2, "0");
