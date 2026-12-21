@@ -1,0 +1,52 @@
+<section id="login" class="panel hidden">
+    <form id="form-login">
+      <label>Email
+        <input type="email" id="email" required autocomplete="username">
+      </label>
+      <label>Kata sandi
+        <input type="password" id="sandi" required autocomplete="current-password" minlength="6">
+      </label>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="submit">Masuk</button>
+        <button type="button" id="btn-daftar" class="ghost">Daftar Akun Baru</button>
+      </div>
+      <p id="login-pesan" class="msg" role="alert"></p>
+    </form>
+    <p class="meta">Gunakan email yang tercatat di data peminjaman perpustakaan Anda.</p>
+  </section>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const URL_SB = "https://widexoiewmkuvvsszwgq.supabase.co";
+const KEY_SB = "sb_publishable_3gvZXcVhCJnMGy_f8OR-Yw_rlgqidmv";
+const db = supabase.createClient(URL_SB, KEY_SB);
+const $ = (id) => document.getElementById(id);
+
+  $("btn-daftar").addEventListener("click", async () => {
+  const email = $("email").value.trim();
+  const password = $("sandi").value;
+  const info = $("login-pesan");
+
+  if (!email || password.length < 6) {
+    info.className = "msg";
+    info.textContent = "Isi email dan kata sandi (minimal 6 karakter).";
+    return;
+  }
+
+  info.className = "msg";
+  info.textContent = "Mendaftarkan akun...";
+
+  const { data, error } = await db.auth.signUp({ email, password });
+  if (error) {
+    info.textContent = "Gagal daftar: " + error.message;
+  } else if (data.session) {
+    info.className = "msg ok";
+    info.textContent = "Berhasil daftar!";
+    tampil(data.session);
+  } else {
+    info.className = "msg ok";
+    info.textContent = "Pendaftaran berhasil! Cek kotak masuk email Anda untuk konfirmasi sebelum masuk.";
+  }
+});
+</script>
+</body>
+</html>
